@@ -30,6 +30,7 @@ export async function PUT(req: Request) {
       await saveAutoSettings({
         ...body,
         lastRunDate: prev.lastRunDate,
+        lastRunError: prev.lastRunError,
         lastThreadsDate: prev.lastThreadsDate,
         threadsDoneSlots: prev.threadsDoneSlots,
         threadsSharedStories: prev.threadsSharedStories,
