@@ -4,6 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin";
 import { getAutoSettings } from "@/lib/blog-auto";
+import { aiErrorHint } from "@/lib/ai-error-hint";
 import { writeBlogPost, saveWrittenPost } from "@/lib/blog-writer";
 import { KRW_PER_USD } from "@/lib/ai-runs";
 
@@ -33,6 +34,8 @@ export async function POST(req: Request) {
       costKrw: Math.round(post.costUsd * KRW_PER_USD),
     });
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : "글을 쓰지 못했어요." }, { status: 500 });
+    const msg = e instanceof Error ? e.message : "글을 쓰지 못했어요.";
+    const hint = aiErrorHint(msg);
+    return Response.json({ error: hint ? `${hint} (${msg.slice(0, 200)})` : msg }, { status: 500 });
   }
 }

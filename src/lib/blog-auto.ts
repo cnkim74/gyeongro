@@ -26,6 +26,8 @@ export interface BlogAutoSettings {
   photos: boolean;
   /** 마지막 자동 작성일 (KST, YYYY-MM-DD) — 하루 한 번만 */
   lastRunDate: string | null;
+  /** 마지막 자동 작성 실패 이유 (성공하면 비움) */
+  lastRunError: string | null;
   /** 스레드 자동 게시 켜기 */
   threadsAuto: boolean;
   /** 하루 게시 수 1~4 (시간대: 8시 · 12시 · 18시 · 21시 중) */
@@ -64,6 +66,7 @@ export const DEFAULT_AUTO: BlogAutoSettings = {
   coverStyle: "midnight",
   photos: true,
   lastRunDate: null,
+  lastRunError: null,
   threadsAuto: false,
   threadsPerDay: 1,
   threadsFill: true,
@@ -95,6 +98,7 @@ export function normalizeAuto(input: unknown): BlogAutoSettings {
     coverStyle: isCoverStyle(v.coverStyle) ? v.coverStyle : "midnight",
     photos: typeof v.photos === "boolean" ? v.photos : true,
     lastRunDate: typeof v.lastRunDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.lastRunDate) ? v.lastRunDate : null,
+    lastRunError: typeof v.lastRunError === "string" && v.lastRunError.trim() ? v.lastRunError.trim().slice(0, 400) : null,
     threadsAuto: v.threadsAuto === true,
     threadsPerDay: Math.min(4, Math.max(1, Math.round(Number(v.threadsPerDay ?? 1)) || 1)),
     threadsFill: typeof v.threadsFill === "boolean" ? v.threadsFill : true,
@@ -176,3 +180,4 @@ export function writingDaysLabel(perWeek: number): string {
   const names = ["일", "월", "화", "수", "목", "금", "토"];
   return (WEEK_PLAN[perWeek] ?? []).map((d) => names[d]).join("·");
 }
+

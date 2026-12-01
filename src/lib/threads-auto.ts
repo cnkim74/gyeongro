@@ -114,10 +114,11 @@ export async function previewThreadsText(v: Voice): Promise<{ text: string; titl
 type SlotResult = { skipped?: string; ok?: boolean; source?: string; error?: string; threadsId?: string; token?: string };
 
 /** 한 시간대 실행 — 예약 작업에서 호출 */
-export async function runThreadsSlot(slot: number): Promise<SlotResult> {
+export async function runThreadsSlot(slot: number, fresh?: BlogAutoSettings): Promise<SlotResult> {
   if (!(await getThreadsConnection())) return { skipped: "not-connected" };
   const token = await refreshThreadsTokenIfNeeded();
-  const settings = await getAutoSettings();
+  // fresh: 같은 예약 작업에서 방금 저장한 설정 (저장소 사본이 아직 예전 것일 수 있어서)
+  const settings = fresh ?? (await getAutoSettings());
   if (!settings.threadsAuto) return { skipped: "off", token };
   if (!THREADS_SLOTS[settings.threadsPerDay]?.includes(slot)) return { skipped: `slot-${slot}-not-used`, token };
 

@@ -12,6 +12,7 @@ import type { BlogPost } from "@/lib/blog";
 import type { BlogAutoSettings, AutoMode } from "@/lib/blog-auto";
 import { THREADS_SLOTS } from "@/lib/threads-slots";
 import { THREADS_VOICES } from "@/lib/threads-voice";
+import { aiErrorHint } from "@/lib/ai-error-hint";
 import { AlertCircle, Copy, Check, Loader2, PenSquare, Sparkles, X, ExternalLink, Palette } from "lucide-react";
 
 const WEEK_DAYS: Record<number, string> = {
@@ -534,6 +535,13 @@ export default function BlogDashboard({
             {settingsMsg && <span className={`text-sm font-semibold ${settingsMsg.ok ? "text-emerald-600" : "text-red-600"}`}>{settingsMsg.text}</span>}
             {settings.lastRunDate && <span className="text-xs text-gray-400">마지막 자동 작성 {settings.lastRunDate}</span>}
           </div>
+          {settings.lastRunError && (
+            <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <p className="font-bold">마지막 자동 작성이 실패했어요</p>
+              {aiErrorHint(settings.lastRunError) && <p className="mt-1">{aiErrorHint(settings.lastRunError)}</p>}
+              <p className="mt-1 text-xs text-red-500 break-all">{settings.lastRunError}</p>
+            </div>
+          )}
           {!cronSecret && settings.mode !== "off" && (
             <p className="mt-3 text-[11px] text-gray-400 leading-relaxed">
               보안 권장: Vercel 환경변수에 <code>CRON_SECRET</code>(아무 긴 문자열)을 추가하면 예약 작성 주소를 Vercel만 호출할 수 있어요. 없어도 하루 1편 이상은 쓰지 않아요.

@@ -18,27 +18,30 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-async function runBlog(settings: BlogAutoSettings, today: string) {
-  if (settings.mode === "off") return { skipped: "off" };
-  if (!isWritingDay(settings.perWeek)) return { skipped: "not-writing-day" };
-  if (settings.lastRunDate === today) return { skipped: "already-ran-today" };
+// latest: 방금 저장한 설정 — 바로 다음 스레드 작업이 저장소의 예전 사본을 읽어
+// 오늘 실행 기록을 덮어쓰지 않도록 그대로 넘겨 줌
+async function runBlog(settings: BlogAutoSettings, today: string): Promise<{ result: Record<string, unknown>; latest: BlogAutoSettings }> {
+  if (settings.mode === "off") return { result: { skipped: "off" }, latest: settings };
+  if (!isWritingDay(settings.perWeek)) return { result: { skipped: "not-writing-day" }, latest: settings };
+  if (settings.lastRunDate === today) return { result: { skipped: "already-ran-today" }, latest: settings };
 
   // 먼저 오늘 실행 표시 + 주제 하나 꺼내기 (중복 실행 방지)
   const [topic, ...rest] = settings.topics;
-  await saveAutoSettings({ ...settings, topics: rest, lastRunDate: today });
+  let latest = await saveAutoSettings({ ...settings, topics: rest, lastRunDate: today });
   try {
     const post = await writeBlogPost({ topic, settings });
     const publish = settings.mode === "auto";
     const saved = await saveWrittenPost(post, { publish });
     revalidatePath("/blog", "layout");
+    if (latest.lastRunError) latest = await saveAutoSettings({ ...latest, lastRunError: null });
     console.log(`[blog-cron] ${today} ${publish ? "published" : "draft"} ${saved.slug}`);
-    return { ok: true, ...saved, published: publish };
+    return { result: { ok: true, ...saved, published: publish }, latest };
   } catch (e) {
-    // 실패하면 주제를 목록에 되돌림 (다음 작성일에 다시 시도)
-    await saveAutoSettings({ ...settings, topics: settings.topics, lastRunDate: today });
+    // 실패하면 주제를 목록에 되돌리고 이유를 남김 (관리자 블로그 화면에 표시, 다음 작성일에 다시 시도)
     const msg = e instanceof Error ? e.message : String(e);
-    console.log(`[blog-cron] ${today} failed: ${msg}`);
-    return { error: msg };
+    latest = await saveAutoSettings({ ...latest, topics: settings.topics, lastRunError: `${today} · ${msg}` }).catch(() => latest);
+    console.error(`[blog-cron] ${today} failed: ${msg}`);
+    return { result: { error: msg }, latest };
   }
 }
 
@@ -48,9 +51,9 @@ export async function GET(req: Request) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   const today = todayKst();
-  const blog = await runBlog(await getAutoSettings(), today);
+  const { result: blog, latest } = await runBlog(await getAutoSettings(), today);
   // 스레드 8시 시간대 (하루 여러 개면 12·18·21시는 /api/cron/threads/[slot])
-  const threads = await runThreadsSlot(8).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+  const threads = await runThreadsSlot(8, latest).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
   // 스레드 새 댓글 확인 (답글 초안 · 감사 답글)
   const replies = await checkThreadsReplies().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
   return Response.json({ blog, threads, replies });
